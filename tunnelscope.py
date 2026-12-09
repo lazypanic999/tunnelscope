@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 import socket
 import sys
@@ -31,10 +32,22 @@ def _unique_report_object(pairs):
     return result
 
 
+def _finite_report_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("JSON number outside the finite floating-point range")
+    return number
+
+
+def _reject_report_constant(value):
+    raise ValueError(f"non-finite JSON constant {value!r}")
+
+
 def read_report(path):
     """Read JSON including BOM-marked PowerShell exports; keep errors contextual."""
     try:
-        report = json.loads(path.read_bytes(), object_pairs_hook=_unique_report_object)
+        report = json.loads(path.read_bytes(), object_pairs_hook=_unique_report_object,
+                            parse_float=_finite_report_float, parse_constant=_reject_report_constant)
     except ValueError as error:
         raise ValueError(f"invalid JSON report {path}: {error}") from error
     if not isinstance(report, dict):

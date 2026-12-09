@@ -70,6 +70,16 @@ def main():
             refused = subprocess.run([*command, "--output", str(target)], capture_output=True)
             if refused.returncode != 1 or target.read_bytes() != shown.stdout.encode("utf-8"):
                 raise RuntimeError(f"Installed {output_format} export must refuse overwrites")
+        invalid_documents = ['{"schema_version":1,"kind":"probe","results":[],"results":[]}']
+        invalid_documents.extend('{"schema_version":1,"kind":"probe","results":[],"extra":' + token + '}'
+                                 for token in ("NaN", "Infinity", "-Infinity", "1e400", "-1e400"))
+        target = root / "invalid-summary.md"
+        for document in invalid_documents:
+            source.write_text(document, encoding="utf-8")
+            rejected = subprocess.run([*command, "--output", str(target)], capture_output=True)
+            if (rejected.returncode != 1 or rejected.stdout or target.exists()
+                    or b"invalid JSON report" not in rejected.stderr):
+                raise RuntimeError("Installed report loading must reject ambiguous or non-finite JSON")
     print(f"Installed TunnelScope {VERSION}: correlation, sanitize, text, HTML/logo, Markdown and file exports passed")
 
 

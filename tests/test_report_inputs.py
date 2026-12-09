@@ -118,6 +118,47 @@ class ReportInputTests(unittest.TestCase):
             source.write_text(json.dumps(report), encoding="utf-8")
             self.assertEqual(tunnelscope.read_report(source), report)
 
+    def test_nonfinite_numbers_are_rejected_in_every_encoding(self):
+        for token in ("NaN", "Infinity", "-Infinity", "1e400", "-1e400"):
+            for encoding in ("utf-8", "utf-8-sig", "utf-16", "utf-32"):
+                with self.subTest(token=token, encoding=encoding), tempfile.TemporaryDirectory() as directory:
+                    source = Path(directory) / "nonfinite.json"
+                    original = ('{"schema_version":1,"results":[{"rtt_ms":' + token + '}]}').encode(encoding)
+                    source.write_bytes(original)
+                    with self.assertRaisesRegex(ValueError, "finite") as rejected:
+                        tunnelscope.read_report(source)
+                    self.assertIn(str(source), str(rejected.exception))
+                    self.assertEqual(source.read_bytes(), original)
+
+    def test_nonfinite_values_cannot_be_exported_or_sanitized(self):
+        for token in ("NaN", "Infinity", "-Infinity", "1e400", "-1e400"):
+            with self.subTest(token=token), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = root / "nonfinite.json"
+                original = ('{"schema_version":1,"kind":"probe","results":[],"extra":' + token + '}').encode()
+                source.write_bytes(original)
+                shared = root / "shared"
+                shared.mkdir()
+                for arguments in (("show", source, "--output", root / "summary.txt"),
+                                  ("show", source, "--format", "markdown", "--output", root / "summary.md"),
+                                  ("html", source, "--output", root / "report.html"),
+                                  ("sanitize", source, "--output-dir", shared, "--html")):
+                    with self.subTest(command=arguments[0]):
+                        message = self.invoke(*arguments, error=True)
+                        self.assertIn("finite", message)
+                        self.assertIn(str(source), message)
+                        self.assertEqual(set(root.iterdir()), {source, shared})
+                        self.assertEqual(list(shared.iterdir()), [])
+                        self.assertEqual(source.read_bytes(), original)
+
+    def test_finite_numbers_and_constant_names_in_strings_remain_valid(self):
+        report = {"schema_version": 1, "samples": [0, -1, 2**80, 0.125, -1.25, 1e308, 1e-300],
+                  "notes": ["NaN", "Infinity", "-Infinity", "1e400"]}
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "finite.json"
+            source.write_text(json.dumps(report), encoding="utf-8")
+            self.assertEqual(tunnelscope.read_report(source), report)
+
     def test_invalid_report_kind_fails_cleanly_in_offline_views(self):
         for kind in ([], {}):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:

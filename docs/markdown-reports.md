@@ -72,3 +72,22 @@ reference, emoji, math, table column or new section. This was checked by
 rendering hostile values through GitHub's Markdown API in the repository
 context. The export is ASCII so redirected output also works with older Windows
 console encodings. It adds no runtime dependencies.
+
+## Save directly to a file (after v0.9.6)
+
+The development version can save either summary format without shell redirection:
+
+```sh
+tunnelscope show shared/correlation.json --format markdown --output evidence.md
+tunnelscope show shared/correlation.json --output evidence.txt
+```
+
+`--output` writes a new UTF-8 file without a BOM, using LF line endings, and
+prints `Wrote` followed by its path. The parent directory must already exist.
+Existing files, including aliases of the input report, are refused; choose a new
+name for each export. Invalid JSON or a rendering failure creates no output
+file. Omitting `--output` keeps the existing terminal output.
+
+Saving a summary does not sanitize it. Review the sanitized JSON and summary
+before sharing, as described above. Published versions through v0.9.6 use the
+shell-redirection command at the start of this guide.

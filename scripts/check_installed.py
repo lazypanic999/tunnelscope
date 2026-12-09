@@ -6,7 +6,11 @@ The isolated flag removes the working directory and PYTHONPATH from imports.
 
 import copy
 from importlib import metadata
+import json
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 
 import tunnelscope
 from tunnelscope_core._version import VERSION
@@ -51,7 +55,22 @@ def main():
     if not all(checks):
         raise RuntimeError(f"Installed report workflow checks failed: {checks}")
     markdown.encode("ascii")
-    print(f"Installed TunnelScope {VERSION}: correlation, sanitize, text, HTML/logo and Markdown passed")
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        source = root / "report.json"
+        source.write_text(json.dumps(clean), encoding="utf-8")
+        for output_format in ("text", "markdown"):
+            command = [sys.executable, "-I", "-m", "tunnelscope", "show", str(source),
+                       "--format", output_format]
+            shown = subprocess.run(command, check=True, capture_output=True, encoding="utf-8")
+            target = root / f"summary.{output_format}"
+            subprocess.run([*command, "--output", str(target)], check=True, capture_output=True)
+            if target.read_bytes() != shown.stdout.encode("utf-8"):
+                raise RuntimeError(f"Installed {output_format} export differs from stdout")
+            refused = subprocess.run([*command, "--output", str(target)], capture_output=True)
+            if refused.returncode != 1 or target.read_bytes() != shown.stdout.encode("utf-8"):
+                raise RuntimeError(f"Installed {output_format} export must refuse overwrites")
+    print(f"Installed TunnelScope {VERSION}: correlation, sanitize, text, HTML/logo, Markdown and file exports passed")
 
 
 if __name__ == "__main__":

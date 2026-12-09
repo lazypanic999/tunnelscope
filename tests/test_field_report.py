@@ -96,6 +96,10 @@ class FieldReportWorkflowTests(unittest.TestCase):
             markdown = self.run_cli(root, "show", "shared/correlation.json", "--format", "markdown")
             self.assertTrue(markdown.startswith("# TunnelScope - "))
             self.assertIn("Sanitization record present", markdown)
+            saved = self.run_cli(root, "show", "shared/correlation.json", "--format", "markdown",
+                                 "--output", "shared/evidence.md")
+            self.assertIn("Wrote", saved)
+            self.assertEqual((shared / "evidence.md").read_bytes(), markdown.encode("utf-8"))
 
             # Sanitized source files must still pair with the same outcomes.
             self.run_cli(shared, "correlate", sender_name, "receiver.json", "--output", "rejoined.json")

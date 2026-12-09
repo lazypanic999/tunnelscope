@@ -51,6 +51,20 @@ def require_output_target(output):
         raise ValueError(f"output path names a directory: {output}")
 
 
+def render_shown_report(report, output_format):
+    """Build the existing terminal or Markdown summary before opening any output."""
+    if output_format == "markdown":
+        from tunnelscope_core.markdown import render_report_markdown
+        return render_report_markdown(report)
+    lines = []
+    if isinstance(report.get("sanitization"), dict):
+        timestamp_state = report["sanitization"].get("timestamps", "unspecified")
+        lines.append(f"Sanitized report: sanitization metadata present; timestamps: {timestamp_state}.")
+    lines.extend(f"{label}: {value}" for label, value in version_details(report))
+    lines.append(format_report(report))
+    return "\n".join(lines) + "\n"
+
+
 def write_sanitized(inputs, output_dir, with_html, keep_timestamps):
     """Sanitize reports as one batch and write new files without touching the inputs."""
     if len(inputs) > 32:
@@ -263,6 +277,8 @@ def main():
     shown.add_argument("report", type=Path)
     shown.add_argument("--format", choices=("text", "markdown"), default="text",
                        help="text table (default) or a bounded Markdown summary for issues")
+    shown.add_argument("--output", type=Path,
+                       help="save the summary to a new UTF-8 file instead of printing it")
     sanitized = commands.add_parser("sanitize", help="write copies of reports without addresses, interfaces or absolute times")
     sanitized.add_argument("reports", type=Path, nargs="+",
                            help="JSON reports sanitized together with one consistent mapping")
@@ -340,17 +356,18 @@ def main():
         elif args.command == "sanitize":
             write_sanitized(args.reports, args.output_dir, args.html, args.keep_timestamps)
         elif args.command == "show":
+            require_distinct_output(args.output, args.report)
+            if args.output is not None and (args.output.exists() or args.output.is_symlink()):
+                raise ValueError(f"refusing to overwrite existing file: {args.output}")
             shown_report = read_report(args.report)
-            if args.format == "markdown":
-                from tunnelscope_core.markdown import render_report_markdown
-                print(render_report_markdown(shown_report), end="")
+            content = render_shown_report(shown_report, args.format)
+            if args.output is not None:
+                # Exclusive creation also protects files that appear after preflight.
+                with args.output.open("x", encoding="utf-8", newline="") as stream:
+                    stream.write(content)
+                print(f"Wrote {args.output}")
             else:
-                if isinstance(shown_report, dict) and isinstance(shown_report.get("sanitization"), dict):
-                    timestamp_state = shown_report["sanitization"].get("timestamps", "unspecified")
-                    print(f"Sanitized report: sanitization metadata present; timestamps: {timestamp_state}.")
-                for label, value in version_details(shown_report):
-                    print(f"{label}: {value}")
-                print(format_report(shown_report))
+                print(content, end="")
         elif args.command == "html":
             require_distinct_output(args.output, args.report)
             from tunnelscope_view import render_report_html

@@ -8,6 +8,13 @@ and update the version in the README install line.
 There is no wire-protocol change. Probe reports can carry one new optional field,
 `exit_reason`, when a run was interrupted.
 
+## Protect diagnosis files created during a run
+
+`diagnose` now creates its JSON and HTML files exclusively, so another process
+creating an output file after the initial checks cannot have its file replaced.
+`correlate --html` applies the same protection to its HTML output. Dangling
+symlinks are refused before either command starts its work.
+
 ## Windows receiver no longer stops on unrelated receive errors
 
 Windows reports an ICMP port unreachable for an earlier reply as

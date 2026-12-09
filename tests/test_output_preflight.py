@@ -15,6 +15,131 @@ import tunnelscope
 
 
 class OutputPreflightTests(unittest.TestCase):
+    def test_diagnose_saves_both_formats_to_new_destinations(self):
+        example = Path(__file__).resolve().parents[1] / "examples/diagnosis-v06.json"
+        report = json.loads(example.read_text(encoding="utf-8"))
+        for custom_html in (False, True):
+            with self.subTest(custom_html=custom_html), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                output = root / "diagnosis.json"
+                html = root / ("custom.html" if custom_html else "diagnosis.html")
+                arguments = ["tunnelscope", "diagnose", "127.0.0.1", "--min", "1200",
+                             "--max", "1400", "--output", str(output)]
+                if custom_html:
+                    arguments.extend(["--html", str(html)])
+                with patch.object(sys, "argv", arguments), \
+                        patch.object(tunnelscope, "diagnose", return_value=report), \
+                        redirect_stdout(StringIO()) as stdout:
+                    tunnelscope.main()
+                self.assertEqual(json.loads(output.read_text(encoding="utf-8")), report)
+                self.assertIn("Size search evidence", html.read_text(encoding="utf-8"))
+                self.assertIn(f"Wrote {output} and {html}", stdout.getvalue())
+
+    def test_diagnose_preserves_files_created_after_preflight(self):
+        for destination in ("diagnosis.json", "diagnosis.html"):
+            with self.subTest(destination=destination), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                json_path, html_path = root / "diagnosis.json", root / "diagnosis.html"
+                competing = root / destination
+
+                def render_with_competing_file(report):
+                    competing.write_bytes(b"created by another process")
+                    return "<html>diagnosis</html>"
+
+                with patch.object(sys, "argv", ["tunnelscope", "diagnose", "127.0.0.1",
+                                               "--min", "1200", "--max", "1400",
+                                               "--output", str(json_path)]), \
+                        patch.object(tunnelscope, "diagnose", return_value={"schema_version": 1}), \
+                        patch("tunnelscope_view.render_report_html", side_effect=render_with_competing_file), \
+                        redirect_stderr(StringIO()), redirect_stdout(StringIO()) as stdout, \
+                        self.assertRaises(SystemExit) as stopped:
+                    tunnelscope.main()
+                self.assertEqual(stopped.exception.code, 1)
+                self.assertEqual(competing.read_bytes(), b"created by another process")
+                self.assertNotIn("Wrote", stdout.getvalue())
+                if competing == json_path:
+                    self.assertFalse(html_path.exists())
+                else:
+                    self.assertEqual(json.loads(json_path.read_text(encoding="utf-8")), {"schema_version": 1})
+
+    def test_correlate_preserves_html_created_after_preflight(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sender, receiver = root / "sender.json", root / "receiver.json"
+            sender.write_text('{"schema_version":1,"kind":"probe","results":[]}', encoding="utf-8")
+            receiver.write_text('{"schema_version":1,"kind":"receiver_observations","observations":[]}',
+                                encoding="utf-8")
+            original = sender.read_bytes(), receiver.read_bytes()
+            output, html = root / "joined.json", root / "joined.html"
+
+            def render_with_competing_file(report):
+                html.write_bytes(b"created by another process")
+                return "<html>joined</html>"
+
+            with patch.object(sys, "argv", ["tunnelscope", "correlate", str(sender), str(receiver),
+                                           "--output", str(output), "--html", str(html)]), \
+                    patch.object(tunnelscope, "correlate_reports", return_value={"schema_version": 1}), \
+                    patch("tunnelscope_view.render_report_html", side_effect=render_with_competing_file), \
+                    redirect_stderr(StringIO()), redirect_stdout(StringIO()), \
+                    self.assertRaises(SystemExit) as stopped:
+                tunnelscope.main()
+            self.assertEqual(stopped.exception.code, 1)
+            self.assertEqual(html.read_bytes(), b"created by another process")
+            self.assertFalse(output.exists())
+            self.assertEqual((sender.read_bytes(), receiver.read_bytes()), original)
+
+    def test_correlate_rejects_existing_html_and_dangling_symlink_before_reading(self):
+        for symlink in (False, True):
+            with self.subTest(symlink=symlink), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                html, output, missing = root / "joined.html", root / "joined.json", root / "missing"
+                if symlink:
+                    try:
+                        html.symlink_to(missing)
+                    except OSError as error:
+                        self.skipTest(f"symlinks unavailable: {error}")
+                else:
+                    html.write_bytes(b"keep this HTML")
+                with patch.object(sys, "argv", ["tunnelscope", "correlate", str(root / "sender.json"),
+                                               str(root / "receiver.json"), "--output", str(output),
+                                               "--html", str(html)]), \
+                        patch.object(tunnelscope, "read_report") as read, \
+                        redirect_stderr(StringIO()) as errors, redirect_stdout(StringIO()), \
+                        self.assertRaises(SystemExit) as stopped:
+                    tunnelscope.main()
+                self.assertEqual(stopped.exception.code, 1)
+                self.assertIn("refusing to overwrite", errors.getvalue())
+                read.assert_not_called()
+                self.assertFalse(output.exists())
+                self.assertFalse(missing.exists())
+                if symlink:
+                    self.assertTrue(html.is_symlink())
+                else:
+                    self.assertEqual(html.read_bytes(), b"keep this HTML")
+
+    def test_diagnose_rejects_dangling_symlinks_before_network(self):
+        for extension in ("json", "html"):
+            with self.subTest(extension=extension), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                missing = root / "must-not-be-created"
+                linked = root / f"diagnosis.{extension}"
+                try:
+                    linked.symlink_to(missing)
+                except OSError as error:
+                    self.skipTest(f"symlinks unavailable: {error}")
+                with patch.object(sys, "argv", ["tunnelscope", "diagnose", "127.0.0.1",
+                                               "--min", "1200", "--max", "1400",
+                                               "--output", str(root / "diagnosis.json")]), \
+                        patch.object(tunnelscope, "diagnose") as run, \
+                        redirect_stderr(StringIO()) as errors, redirect_stdout(StringIO()), \
+                        self.assertRaises(SystemExit) as stopped:
+                    tunnelscope.main()
+                self.assertEqual(stopped.exception.code, 1)
+                self.assertIn("refusing to overwrite", errors.getvalue())
+                run.assert_not_called()
+                self.assertTrue(linked.is_symlink())
+                self.assertFalse(missing.exists())
+
     def test_sanitize_does_not_overwrite_files_created_after_preflight(self):
         for with_html in (False, True):
             with self.subTest(html=with_html), tempfile.TemporaryDirectory() as directory:

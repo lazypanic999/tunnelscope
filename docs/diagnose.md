@@ -19,7 +19,11 @@ python tunnelscope.py show diagnosis.json
 
 The default HTML path is `diagnosis.html`; `--html` can select another path.
 Both output directories must already exist and existing files are never
-overwritten. `--family ipv6` selects IPv6. The command requires Linux DF and
+overwritten. After v0.9.6, this also protects files created while the experiments
+or HTML rendering are running, and dangling symlinks are rejected before
+probing. The JSON and HTML writes are separate: if saving HTML fails, the JSON
+may already have been saved. Use new output names when retrying.
+`--family ipv6` selects IPv6. The command requires Linux DF and
 UDP error-queue support. The maximum is 100 probe attempts or 120 seconds of
 configured timeout allowance; exceeding either bound fails before probing.
 The receiver has its own packet and idle-time limits and should cover the

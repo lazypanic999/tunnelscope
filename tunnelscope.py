@@ -333,7 +333,7 @@ def main():
             if html_path.suffix.lower() != ".html" or args.output.resolve() == html_path.resolve():
                 raise ValueError("diagnose needs distinct .json and .html output files")
             for path in (args.output, html_path):
-                if path.exists():
+                if path.exists() or path.is_symlink():
                     raise ValueError(f"refusing to overwrite existing file: {path}")
                 require_output_target(path)
             report = diagnose(args.host, args.port, args.minimum, args.maximum,
@@ -341,8 +341,13 @@ def main():
                               sized_reply=args.sized_reply, progress=progress)
             from tunnelscope_view import render_report_html
             rendered_html = render_report_html(report)
-            args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-            html_path.write_text(rendered_html, encoding="utf-8")
+            rendered_json = json.dumps(report, indent=2) + "\n"
+            # A measurement or render can take time: preflight alone cannot
+            # protect files created by another process before the final write.
+            with args.output.open("x", encoding="utf-8") as stream:
+                stream.write(rendered_json)
+            with html_path.open("x", encoding="utf-8") as stream:
+                stream.write(rendered_html)
             print(format_report(report))
             print(f"Wrote {args.output} and {html_path}")
         elif args.command == "combine":
@@ -384,7 +389,7 @@ def main():
                 require_distinct_output(args.html, args.probe_report, args.receiver_report)
                 if args.output and args.html.resolve() == args.output.resolve():
                     raise ValueError("--html must differ from --output")
-                if args.html.exists():
+                if args.html.exists() or args.html.is_symlink():
                     raise ValueError(f"refusing to overwrite existing file: {args.html}")
                 require_output_target(args.html)
             probe_report = read_report(args.probe_report)
@@ -404,7 +409,8 @@ def main():
             if args.html:
                 from tunnelscope_view import render_report_html
                 html_content = render_report_html(report)
-                args.html.write_text(html_content, encoding="utf-8")
+                with args.html.open("x", encoding="utf-8") as stream:
+                    stream.write(html_content)
         if args.command not in ("receive", "show", "html", "diagnose", "sanitize"):
             rendered = json.dumps(report, indent=2)
             if args.output:

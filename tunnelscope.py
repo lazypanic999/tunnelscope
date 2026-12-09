@@ -21,11 +21,21 @@ from tunnelscope_core.diagnose import correlate_diagnosis, diagnose
 from tunnelscope_core.sanitize import sanitize_reports
 
 
+def _unique_report_object(pairs):
+    """Keep ambiguous JSON from silently replacing recorded evidence."""
+    result = {}
+    for name, value in pairs:
+        if name in result:
+            raise ValueError(f"duplicate object key {name!r}")
+        result[name] = value
+    return result
+
+
 def read_report(path):
     """Read JSON including BOM-marked PowerShell exports; keep errors contextual."""
     try:
-        report = json.loads(path.read_bytes())
-    except (UnicodeError, json.JSONDecodeError) as error:
+        report = json.loads(path.read_bytes(), object_pairs_hook=_unique_report_object)
+    except ValueError as error:
         raise ValueError(f"invalid JSON report {path}: {error}") from error
     if not isinstance(report, dict):
         raise ValueError(f"expected a TunnelScope JSON object in {path}")

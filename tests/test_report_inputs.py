@@ -62,6 +62,62 @@ class ReportInputTests(unittest.TestCase):
                     self.assertIn(str(source), message)
                     self.assertTrue(message.startswith("Error:"))
 
+    def test_duplicate_fields_are_rejected_in_every_object_and_encoding(self):
+        documents = (
+            '{"schema_version":0,"schema_version":1}',
+            '{"schema_version":1,"target":{"host":"first","host":"second"}}',
+            '{"schema_version":1,"results":[{"status":"timeout","status":"acknowledged"}]}',
+            '{"schema_version":1,"results":[],"resul\\u0074s":[]}',
+            '{"schema_version":1,"schema_version":1}',
+        )
+        for document in documents:
+            for encoding in ("utf-8", "utf-8-sig", "utf-16", "utf-32"):
+                with self.subTest(document=document, encoding=encoding), tempfile.TemporaryDirectory() as directory:
+                    source = Path(directory) / "ambiguous.json"
+                    original = document.encode(encoding)
+                    source.write_bytes(original)
+                    with self.assertRaisesRegex(ValueError, "duplicate object key") as rejected:
+                        tunnelscope.read_report(source)
+                    self.assertIn(str(source), str(rejected.exception))
+                    self.assertEqual(source.read_bytes(), original)
+
+    def test_duplicate_fields_fail_before_offline_commands_write_any_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, other = root / "ambiguous.json", root / "other.json"
+            source.write_bytes(b'{"schema_version":1,"kind":"probe","results":[],"results":[]}')
+            other.write_bytes(b'{"schema_version":1,"kind":"probe","results":[]}')
+            shared = root / "shared"
+            shared.mkdir()
+            originals = {source: source.read_bytes(), other: other.read_bytes()}
+            commands = (
+                ("show", source, "--output", root / "summary.txt"),
+                ("show", source, "--format", "markdown", "--output", root / "summary.md"),
+                ("html", source, "--output", root / "report.html"),
+                ("combine", source, other, "--output", root / "combined.json"),
+                ("combine", other, source, "--output", root / "combined.json"),
+                ("correlate", source, other, "--output", root / "joined.json", "--html", root / "joined.html"),
+                ("correlate", other, source, "--output", root / "joined.json", "--html", root / "joined.html"),
+                ("sanitize", other, source, "--output-dir", shared, "--html"),
+            )
+            for arguments in commands:
+                with self.subTest(command=arguments):
+                    message = self.invoke(*arguments, error=True)
+                    self.assertIn("duplicate object key", message)
+                    self.assertIn(str(source), message)
+                    self.assertEqual(set(root.iterdir()), {source, other, shared})
+                    self.assertEqual(list(shared.iterdir()), [])
+                    for path, original in originals.items():
+                        self.assertEqual(path.read_bytes(), original)
+
+    def test_same_field_names_in_separate_objects_remain_valid(self):
+        report = {"schema_version": 1, "results": [{"status": "timeout"}, {"status": "acknowledged"}],
+                  "extensions": {"left": {"host": "first"}, "right": {"host": "second"}}}
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "valid.json"
+            source.write_text(json.dumps(report), encoding="utf-8")
+            self.assertEqual(tunnelscope.read_report(source), report)
+
     def test_invalid_report_kind_fails_cleanly_in_offline_views(self):
         for kind in ([], {}):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:

@@ -15,6 +15,14 @@ creating an output file after the initial checks cannot have its file replaced.
 `correlate --html` applies the same protection to its HTML output. Dangling
 symlinks are refused before either command starts its work.
 
+## Save text and Markdown summaries directly
+
+`tunnelscope show REPORT --output summary.txt` saves a new UTF-8 file.
+Add `--format markdown` for an issue-ready summary. Existing destinations,
+including aliases of the input report, are refused even if they appear after
+the initial checks. Omitting `--output` preserves the terminal summary.
+See [Markdown report export](../markdown-reports.md).
+
 ## Windows receiver no longer stops on unrelated receive errors
 
 Windows reports an ICMP port unreachable for an earlier reply as

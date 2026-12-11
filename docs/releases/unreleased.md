@@ -121,3 +121,13 @@ for `wg` on Ubuntu 26.04 runners refuses key files under `/tmp` (#106).
 The [two-endpoint guide](../bidirectional.md) now covers opening UDP 9471 to
 the sender only (ufw, firewalld, Windows) and reading a run where nothing comes
 back (#79).
+
+## Reject ambiguous fields and non-finite numbers in JSON reports
+
+Offline commands now reject duplicate field names in the same JSON object,
+including nested objects and observation rows, instead of silently keeping the
+last value. The error names the input file and duplicate key, and no output is
+written. Non-standard numeric constants (`NaN`, `Infinity`, `-Infinity`) and
+numbers that overflow the finite floating-point range are rejected as well,
+including in fields that a view does not display. Finite numbers, words inside
+strings and BOM-marked PowerShell exports remain supported.

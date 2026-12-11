@@ -73,6 +73,15 @@ From v0.9.0, offline commands read JSON exports with a UTF-8 BOM or UTF-16/UTF-3
 encoding as well as plain UTF-8. This includes BOM-marked output redirected
 by Windows PowerShell. Newly written report files remain UTF-8. Invalid JSON
 and a non-object top level produce a concise error naming the input file.
+After v0.9.6, offline commands also reject duplicate field names within any
+JSON object, including nested objects and rows. Previously the last occurrence
+silently replaced earlier values. Repeating a field name in separate objects
+(for example, `status` in different attempts) remains valid. For a rejected
+report, check the producer or source data rather than choosing one value blindly.
+Offline commands also reject non-standard numeric constants (`NaN`, `Infinity`
+and `-Infinity`) and numbers that overflow the finite floating-point range
+(for example, `1e400`). The error names the input file before any report output
+is written. Ordinary finite numbers and those words inside strings remain valid.
 For collection, prefer `--output report.json` so shell encoding does not
 affect the saved file.
 

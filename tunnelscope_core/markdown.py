@@ -4,7 +4,7 @@ from datetime import timezone
 import re
 
 from .tables import report_table
-from .reports import refused_attempts, version_details
+from .reports import receiver_endpoint, refused_attempts, version_details
 from .timestamps import parse_timestamp
 
 MAX_ROWS = 50
@@ -111,13 +111,10 @@ def render_report_markdown(report):
     if "scope" in detail:
         facts.append(("Scope", detail["scope"]))
     if detail.get("kind") == "receiver_observations":
-        capture = detail.get("receiver")
-        capture = capture if isinstance(capture, dict) else {}
-        address = capture.get("bind_ipv6") or capture.get("bind_ipv4")
-        port = capture.get("port")
+        listening = receiver_endpoint(detail.get("receiver"))
         facts.append(("Receiver exit reason", detail.get("exit_reason", "unknown")))
-        if isinstance(address, str) and address and isinstance(port, int) and not isinstance(port, bool):
-            facts.append(("Listening on", f"[{address}]:{port}" if ":" in address else f"{address}:{port}"))
+        if listening:
+            facts.append(("Listening on", listening))
     elif detail.get("kind") == "probe" and detail.get("exit_reason") == "interrupted":
         results = detail.get("results")
         settings = detail.get("settings")

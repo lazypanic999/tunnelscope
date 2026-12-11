@@ -7,7 +7,8 @@ from importlib.resources import files
 import json
 import re
 
-from .reports import checked_status_counts, no_ack_measurement, no_ack_text, refused_attempts, version_details
+from .reports import (checked_status_counts, no_ack_measurement, no_ack_text, receiver_endpoint,
+                      refused_attempts, version_details)
 from .tables import _records, _table_data, _lab_data, report_table
 from .timestamps import parse_timestamp
 
@@ -186,11 +187,7 @@ def render_report_html(report):
     elif search_report.get("kind") == "receiver_observations":
         receiver = search_report.get("receiver")
         receiver = receiver if isinstance(receiver, dict) else {}
-        address = receiver.get("bind_ipv6") or receiver.get("bind_ipv4")
-        port = receiver.get("port")
-        listening = None
-        if isinstance(address, str) and address and isinstance(port, int) and not isinstance(port, bool):
-            listening = f"[{address}]:{port}" if ":" in address else f"{address}:{port}"
+        listening = receiver_endpoint(receiver)
         observations = search_report.get("observations")
         fields = (("Exit reason", search_report.get("exit_reason")),
                   ("Listening on", listening),

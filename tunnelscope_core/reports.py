@@ -351,6 +351,22 @@ def combine_reports(a_to_b, b_to_a):
 PORT_UNREACHABLE_ERRNOS = {61, 111, 10054, 10061}
 
 
+def format_endpoint(host, port):
+    """Return host:port, with an IPv6 host in brackets so the port is unambiguous."""
+    return f"[{host}]:{port}" if ":" in str(host) else f"{host}:{port}"
+
+
+def receiver_endpoint(receiver):
+    """Return the receiver's recorded listening address, or None when it is missing or malformed."""
+    if not isinstance(receiver, dict):
+        return None
+    address = receiver.get("bind_ipv6") or receiver.get("bind_ipv4")
+    port = receiver.get("port")
+    if isinstance(address, str) and address and isinstance(port, int) and not isinstance(port, bool):
+        return format_endpoint(address, port)
+    return None
+
+
 def refused_attempts(results):
     """Count socket errors that mean an ICMP port unreachable came back."""
     if not isinstance(results, list):
@@ -556,13 +572,8 @@ def format_report(report):
         values = [(run_id, size, item["observed"], item["ack_sent"], item["ack_errors"],
                    *([item["sized"]] if sized else []))
                   for (run_id, size), item in sorted(counts.items())]
-        endpoint = ""
-        if isinstance(receiver, dict):
-            address = receiver.get("bind_ipv6") or receiver.get("bind_ipv4")
-            port = receiver.get("port")
-            if isinstance(address, str) and address and isinstance(port, int) and not isinstance(port, bool):
-                host = f"[{address}]" if ":" in address else address
-                endpoint = f"; listening on {host}:{port}"
+        listening = receiver_endpoint(receiver)
+        endpoint = f"; listening on {listening}" if listening else ""
         text = (f"Receiver observations: {len(observations)} probes; exit: {report.get('exit_reason', 'unknown')}"
                 + endpoint
                 + ("; sized replies enabled" if sized else "") + "\n"

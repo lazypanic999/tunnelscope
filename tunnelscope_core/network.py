@@ -42,7 +42,7 @@ SIOCGIFADDR = 0x8915
 SIOCGIFMTU = 0x8921
 
 
-from .reports import summarize_results, explain_evidence
+from .reports import format_endpoint, summarize_results, explain_evidence
 
 
 def utc_now():
@@ -173,7 +173,7 @@ def receive(bind, port, max_packets, idle_timeout, output=None, family="auto", s
         sliced = sys.platform == "win32"
         sock.settimeout(idle_timeout)
         started_at_utc = utc_now()
-        print(f"Listening on {sock.getsockname()[0]}:{sock.getsockname()[1]}", flush=True)
+        print(f"Listening on {format_endpoint(*sock.getsockname()[:2])}", flush=True)
         if live and output is not None:
             live = live_print(f"Saving to {output} on exit; press Ctrl+C once to stop early.")
         try:

@@ -14,6 +14,18 @@ import tunnelscope
 import tunnelscope_view
 
 
+def ipv6_loopback_available():
+    """socket.has_ipv6 only says Python was built with IPv6; the host may still lack it."""
+    if not socket.has_ipv6:
+        return False
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as probe:
+            probe.bind(("::1", 0))
+    except OSError:
+        return False
+    return True
+
+
 class DeliveryTests(unittest.TestCase):
     def test_receiver_rejects_wildcard_bind(self):
         for address in ("0.0.0.0", "::"):
@@ -36,7 +48,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout.strip(), f"TunnelScope {tunnelscope.VERSION}")
 
-    @unittest.skipUnless(socket.has_ipv6, "IPv6 unavailable")
+    @unittest.skipUnless(ipv6_loopback_available(), "IPv6 loopback unavailable")
     def test_ipv6_receiver_probe_and_correlation(self):
         with tempfile.TemporaryDirectory() as directory:
             receiver_path = Path(directory) / "receiver.json"

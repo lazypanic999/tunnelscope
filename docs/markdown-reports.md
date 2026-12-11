@@ -73,9 +73,9 @@ rendering hostile values through GitHub's Markdown API in the repository
 context. The export is ASCII so redirected output also works with older Windows
 console encodings. It adds no runtime dependencies.
 
-## Save directly to a file (after v0.9.6)
+## Save directly to a file (v1.0.0 and newer)
 
-The development version can save either summary format without shell redirection:
+From v1.0.0, `show` can save either summary format without shell redirection:
 
 ```sh
 tunnelscope show shared/correlation.json --format markdown --output evidence.md
@@ -89,5 +89,5 @@ name for each export. Invalid JSON or a rendering failure creates no output
 file. Omitting `--output` keeps the existing terminal output.
 
 Saving a summary does not sanitize it. Review the sanitized JSON and summary
-before sharing, as described above. Published versions through v0.9.6 use the
+before sharing, as described above. Versions up to v0.9.6 use the
 shell-redirection command at the start of this guide.

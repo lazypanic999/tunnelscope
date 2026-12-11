@@ -105,13 +105,18 @@ The text summary from `show receiver.json` also names the listening address,
 for example `listening on 127.0.0.1:9471` or `listening on [::1]:9471`, when
 the report records it (#93, thanks to @jwalith4418-Mj). The Markdown export
 lists the receiver's exit reason and listening address as well.
+The `Listening on` line printed when the receiver starts now puts an IPv6
+address in brackets, for example `Listening on [::1]:9471`, matching the
+reports. IPv4 lines are unchanged, and scripts that split the port off at
+the last colon keep working.
 
 The HTML view of a probe report now has a "Port unreachable" card when any
 attempt got a connection-refused error, matching the line in `show`.
 
 ## Testing
 
-CI now runs on Python 3.14 as well (#81). A mutation test breaks every field
+CI now runs on Python 3.14 as well (#81). The IPv6 delivery test is skipped on hosts
+where `::1` cannot be bound, instead of failing. A mutation test breaks every field
 of the example reports one at a time and requires a clean error (#85).
 The WireGuard labs pass private keys on stdin, because the AppArmor profile
 for `wg` on Ubuntu 26.04 runners refuses key files under `/tmp` (#106).

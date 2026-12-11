@@ -19,7 +19,7 @@ python tunnelscope.py show diagnosis.json
 
 The default HTML path is `diagnosis.html`; `--html` can select another path.
 Both output directories must already exist and existing files are never
-overwritten. After v0.9.6, this also protects files created while the experiments
+overwritten. From v1.0.0, this also protects files created while the experiments
 or HTML rendering are running, and dangling symlinks are rejected before
 probing. The JSON and HTML writes are separate: if saving HTML fails, the JSON
 may already have been saved. Use new output names when retrying.

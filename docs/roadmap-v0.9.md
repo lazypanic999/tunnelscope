@@ -9,8 +9,8 @@ sanitization without changing measurement behavior. Independent VPN
 operator reports remain the next evidence priority.
 
 [v0.9.6](releases/v0.9.6.md) is a presentation patch: README rewrite, light and
-dark HTML report, and a diagnosis row fix. Fixes merged since then are listed in
-[unreleased](releases/unreleased.md).
+dark HTML report, and a diagnosis row fix. The fixes merged after it shipped in
+[v1.0.0](releases/v1.0.0.md), together with the [stability promise](stability.md).
 
 ## Markdown evidence summaries
 

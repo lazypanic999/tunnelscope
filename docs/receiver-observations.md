@@ -92,7 +92,7 @@ A capture that ended on `idle_timeout` after the sender finished is the
 clearest coverage claim. `max_packets` can mean later probes were never read.
 
 A sender `probe` report has an `exit_reason` only when it was interrupted
-(releases after v0.9.6); complete probe reports have no such field.
+(v1.0.0 and newer); complete probe reports have no such field.
 
 The reports are unauthenticated. Use them only in a controlled environment and
 pair the files from the same run. Reports created before v0.2 do not contain

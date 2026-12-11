@@ -113,6 +113,13 @@ the last colon keep working.
 The HTML view of a probe report now has a "Port unreachable" card when any
 attempt got a connection-refused error, matching the line in `show`.
 
+## Stability promise
+
+[docs/stability.md](../stability.md) lists what 1.x keeps stable: the
+schema-version-1 JSON reports, the wire format, the subcommands and their
+options, exit codes and which output goes to stdout or stderr. View wording,
+Python imports and lab scripts are not covered.
+
 ## Testing
 
 CI now runs on Python 3.14 as well (#81). The IPv6 delivery test is skipped on hosts
